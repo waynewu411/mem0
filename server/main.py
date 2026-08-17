@@ -130,7 +130,7 @@ EMBEDDING_MODEL_DIMS = os.environ.get("EMBEDDING_MODEL_DIMS", "1536")
 # "Error parsing extraction response" -- reproduced live against this
 # deployment's deepseek-v4-flash model via opencode.ai/zen. Raise the
 # default headroom and expose it as an env knob.
-DEFAULT_LLM_MAX_TOKENS = int(os.environ.get("MEM0_DEFAULT_LLM_MAX_TOKENS", "8000"))
+DEFAULT_LLM_MAX_TOKENS = int(os.environ.get("MEM0_DEFAULT_LLM_MAX_TOKENS", "16000"))
 
 DEFAULT_CONFIG = {
     "version": "v1.1",
