@@ -119,6 +119,18 @@ DEFAULT_EMBEDDER_MODEL = os.environ.get("MEM0_DEFAULT_EMBEDDER_MODEL", "text-emb
 DEFAULT_LLM_PROVIDER = os.environ.get("MEM0_DEFAULT_LLM_PROVIDER", "openai")
 DEFAULT_EMBEDDER_PROVIDER = os.environ.get("MEM0_DEFAULT_EMBEDDER_PROVIDER", "openai")
 EMBEDDING_MODEL_DIMS = os.environ.get("EMBEDDING_MODEL_DIMS", "1536")
+# mem0's own OpenAIConfig default is 2000, with no env override anywhere in
+# this server wrapper. The fact-extraction call (mem0/memory/main.py) asks
+# the LLM to enumerate every extracted fact as a JSON array in one
+# response_format=json_object completion; a longer/multi-topic source
+# document can push that past 2000 output tokens, hard-truncating the JSON
+# mid-structure. mem0's own parser (json.loads -> extract_json fallback)
+# can't recover from a genuinely unterminated JSON blob, so it silently
+# degrades to "extracted_memories = []" (HTTP 200, empty results) and logs
+# "Error parsing extraction response" -- reproduced live against this
+# deployment's deepseek-v4-flash model via opencode.ai/zen. Raise the
+# default headroom and expose it as an env knob.
+DEFAULT_LLM_MAX_TOKENS = int(os.environ.get("MEM0_DEFAULT_LLM_MAX_TOKENS", "8000"))
 
 DEFAULT_CONFIG = {
     "version": "v1.1",
@@ -136,7 +148,12 @@ DEFAULT_CONFIG = {
     },
     "llm": {
         "provider": DEFAULT_LLM_PROVIDER,
-        "config": {"api_key": OPENAI_API_KEY if DEFAULT_LLM_PROVIDER == "openai" else None, "temperature": 0.2, "model": DEFAULT_LLM_MODEL},
+        "config": {
+            "api_key": OPENAI_API_KEY if DEFAULT_LLM_PROVIDER == "openai" else None,
+            "temperature": 0.2,
+            "model": DEFAULT_LLM_MODEL,
+            "max_tokens": DEFAULT_LLM_MAX_TOKENS,
+        },
     },
     "embedder": {"provider": DEFAULT_EMBEDDER_PROVIDER, "config": {"api_key": OPENAI_API_KEY if DEFAULT_EMBEDDER_PROVIDER == "openai" else None, "model": DEFAULT_EMBEDDER_MODEL}},
     "history_db_path": HISTORY_DB_PATH,
