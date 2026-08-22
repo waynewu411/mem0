@@ -129,13 +129,15 @@ def _translate_llm_base_url(llm_update: Dict[str, Any]) -> None:
 
     generic_value = config.pop("llm_base_url", None)
 
+    if generic_value is None:
+        return
+
     for key in _ALL_BASE_URL_KEYS:
         config.pop(key, None)
 
-    if generic_value is not None:
-        provider = llm_update.get("provider")
-        if provider in BASE_URL_KEYS:
-            config[BASE_URL_KEYS[provider]] = generic_value
+    provider = llm_update.get("provider")
+    if provider in BASE_URL_KEYS:
+        config[BASE_URL_KEYS[provider]] = generic_value
 
 
 def get_current_config() -> Dict[str, Any]:
