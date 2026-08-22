@@ -21,6 +21,9 @@ const BASE_URL_KEYS: Record<string, string> = {
   minimax: "minimax_base_url",
 };
 
+export const supportsLlmBaseUrl = (provider?: string): boolean =>
+  Boolean(provider && BASE_URL_KEYS[provider]);
+
 export type EffectiveConfig = {
   llm?: ProviderConfig;
   embedder?: ProviderConfig;
@@ -54,13 +57,18 @@ export const buildProviderConfig = ({
     return undefined;
   }
 
+  const config: NonNullable<ProviderConfig["config"]> = {
+    model: model || undefined,
+    api_key: apiKey === REDACTED_PLACEHOLDER ? undefined : apiKey || undefined,
+  };
+
+  if (supportsLlmBaseUrl(provider)) {
+    config.llm_base_url = baseUrl || undefined;
+  }
+
   return {
     provider,
-    config: {
-      model: model || undefined,
-      api_key: apiKey === REDACTED_PLACEHOLDER ? undefined : apiKey || undefined,
-      llm_base_url: baseUrl || undefined,
-    },
+    config,
   };
 };
 
@@ -69,5 +77,5 @@ export const REDACTED_PLACEHOLDER = "[redacted]";
 export const getLlmBaseUrl = (llm?: ProviderConfig): string => {
   if (!llm?.config) return "";
   const key = BASE_URL_KEYS[llm.provider ?? ""];
-  return (key ? llm.config[key] : undefined) ?? llm.config.llm_base_url ?? "";
+  return (key ? llm.config[key] : undefined) ?? "";
 };
