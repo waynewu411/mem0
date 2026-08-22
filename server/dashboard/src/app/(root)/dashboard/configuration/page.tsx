@@ -20,6 +20,9 @@ import { MEMORY_ENDPOINTS } from "@/utils/api-endpoints";
 import {
   buildProviderConfig,
   getEffectiveConfig,
+  getLlmBaseUrl,
+  REDACTED_PLACEHOLDER,
+  supportsLlmBaseUrl,
 } from "@/utils/self-hosted-config";
 import { useAuth } from "@/hooks/use-auth";
 import { useApiQuery } from "@/hooks/use-api-query";
@@ -34,6 +37,7 @@ export default function ConfigurationPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [llmProvider, setLlmProvider] = useState("");
   const [llmModel, setLlmModel] = useState("");
+  const [llmBaseUrl, setLlmBaseUrl] = useState("");
   const [llmApiKey, setLlmApiKey] = useState("");
   const [embedderProvider, setEmbedderProvider] = useState("");
   const [embedderModel, setEmbedderModel] = useState("");
@@ -60,6 +64,8 @@ export default function ConfigurationPage() {
     if (!config) return;
     setLlmProvider((current) => current || config.llm?.provider || "");
     setLlmModel((current) => current || config.llm?.config?.model || "");
+    setLlmBaseUrl((current) => current || getLlmBaseUrl(config.llm));
+    setLlmApiKey((current) => current || config.llm?.config?.api_key || "");
     setEmbedderProvider(
       (current) => current || config.embedder?.provider || "",
     );
@@ -76,6 +82,7 @@ export default function ConfigurationPage() {
         provider: llmProvider,
         model: llmModel,
         apiKey: llmApiKey,
+        baseUrl: llmBaseUrl,
       });
       const embedder = buildProviderConfig({
         provider: embedderProvider,
@@ -131,6 +138,7 @@ export default function ConfigurationPage() {
                 onValueChange={(value) => {
                   setLlmProvider(value);
                   setLlmApiKey("");
+                  setLlmBaseUrl("");
                 }}
                 disabled={!isAdmin || !providers}
               >
@@ -156,11 +164,22 @@ export default function ConfigurationPage() {
               />
             </div>
           </div>
+          {supportsLlmBaseUrl(llmProvider) && (
+            <div className="space-y-1">
+              <Label className="text-xs">Base URL</Label>
+              <Input
+                placeholder="https://api.openai.com/v1"
+                value={llmBaseUrl}
+                onChange={(e) => setLlmBaseUrl(e.target.value)}
+                disabled={!isAdmin}
+              />
+            </div>
+          )}
           <div className="space-y-1">
             <Label className="text-xs">API Key</Label>
             <Input
               type="password"
-              placeholder="sk-..."
+              placeholder={llmApiKey ? REDACTED_PLACEHOLDER : "sk-..."}
               value={llmApiKey}
               onChange={(e) => setLlmApiKey(e.target.value)}
               disabled={!isAdmin}

@@ -28,6 +28,7 @@ from routers import entities as entities_router
 from routers import requests as requests_router
 from schemas import MessageResponse
 from server_state import (
+    BASE_URL_KEYS,
     get_current_config,
     get_memory_instance,
     initialize_state,
@@ -116,6 +117,22 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 HISTORY_DB_PATH = os.environ.get("HISTORY_DB_PATH", "/app/history/history.db")
 DEFAULT_LLM_MODEL = os.environ.get("MEM0_DEFAULT_LLM_MODEL", "gpt-5-mini")
 DEFAULT_EMBEDDER_MODEL = os.environ.get("MEM0_DEFAULT_EMBEDDER_MODEL", "text-embedding-3-small")
+DEFAULT_LLM_PROVIDER = os.environ.get("MEM0_DEFAULT_LLM_PROVIDER", "openai")
+DEFAULT_EMBEDDER_PROVIDER = os.environ.get("MEM0_DEFAULT_EMBEDDER_PROVIDER", "openai")
+EMBEDDING_MODEL_DIMS = os.environ.get("EMBEDDING_MODEL_DIMS", "1536")
+# mem0's own OpenAIConfig default is 2000, with no env override anywhere in
+# this server wrapper. The fact-extraction call (mem0/memory/main.py) asks
+# the LLM to enumerate every extracted fact as a JSON array in one
+# response_format=json_object completion; a longer/multi-topic source
+# document can push that past 2000 output tokens, hard-truncating the JSON
+# mid-structure. mem0's own parser (json.loads -> extract_json fallback)
+# can't recover from a genuinely unterminated JSON blob, so it silently
+# degrades to "extracted_memories = []" (HTTP 200, empty results) and logs
+# "Error parsing extraction response" -- reproduced live against this
+# deployment's deepseek-v4-flash model via opencode.ai/zen. Raise the
+# default headroom and expose it as an env knob.
+DEFAULT_LLM_MAX_TOKENS = int(os.environ.get("MEM0_DEFAULT_LLM_MAX_TOKENS", "16000"))
+DEFAULT_LLM_BASE_URL = os.environ.get("MEM0_DEFAULT_LLM_BASE_URL")
 
 DEFAULT_CONFIG = {
     "version": "v1.1",
@@ -128,13 +145,20 @@ DEFAULT_CONFIG = {
             "user": POSTGRES_USER,
             "password": POSTGRES_PASSWORD,
             "collection_name": POSTGRES_COLLECTION_NAME,
+            "embedding_model_dims": int(EMBEDDING_MODEL_DIMS),
         },
     },
     "llm": {
-        "provider": "openai",
-        "config": {"api_key": OPENAI_API_KEY, "temperature": 0.2, "model": DEFAULT_LLM_MODEL},
+        "provider": DEFAULT_LLM_PROVIDER,
+        "config": {
+            "api_key": OPENAI_API_KEY if DEFAULT_LLM_PROVIDER == "openai" else None,
+            "temperature": 0.2,
+            "model": DEFAULT_LLM_MODEL,
+            "max_tokens": DEFAULT_LLM_MAX_TOKENS,
+            "llm_base_url": DEFAULT_LLM_BASE_URL,
+        },
     },
-    "embedder": {"provider": "openai", "config": {"api_key": OPENAI_API_KEY, "model": DEFAULT_EMBEDDER_MODEL}},
+    "embedder": {"provider": DEFAULT_EMBEDDER_PROVIDER, "config": {"api_key": OPENAI_API_KEY if DEFAULT_EMBEDDER_PROVIDER == "openai" else None, "model": DEFAULT_EMBEDDER_MODEL}},
     "history_db_path": HISTORY_DB_PATH,
 }
 
@@ -241,6 +265,18 @@ def _validate_bundled_providers(config: Dict[str, Any]) -> None:
                 "and extend BUNDLED_LLM_PROVIDERS in server/main.py."
             ),
         )
+
+    if isinstance(llm, dict):
+        llm_config = llm.get("config")
+        base_url = llm_config.get("llm_base_url") if isinstance(llm_config, dict) else None
+        if base_url and llm.get("provider") not in BASE_URL_KEYS:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"LLM provider '{llm.get('provider')}' does not support the generic llm_base_url setting. "
+                    "Choose a provider with a supported Base URL configuration or remove Base URL."
+                ),
+            )
 
     embedder = config.get("embedder")
     if (
