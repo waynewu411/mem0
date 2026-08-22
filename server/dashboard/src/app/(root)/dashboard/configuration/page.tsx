@@ -21,6 +21,7 @@ import {
   buildProviderConfig,
   getEffectiveConfig,
   getLlmBaseUrl,
+  REDACTED_PLACEHOLDER,
 } from "@/utils/self-hosted-config";
 import { useAuth } from "@/hooks/use-auth";
 import { useApiQuery } from "@/hooks/use-api-query";
@@ -63,6 +64,7 @@ export default function ConfigurationPage() {
     setLlmProvider((current) => current || config.llm?.provider || "");
     setLlmModel((current) => current || config.llm?.config?.model || "");
     setLlmBaseUrl((current) => current || getLlmBaseUrl(config.llm));
+    setLlmApiKey((current) => current || config.llm?.config?.api_key || "");
     setEmbedderProvider(
       (current) => current || config.embedder?.provider || "",
     );
@@ -161,21 +163,21 @@ export default function ConfigurationPage() {
             </div>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">API Key</Label>
-            <Input
-              type="password"
-              placeholder="sk-..."
-              value={llmApiKey}
-              onChange={(e) => setLlmApiKey(e.target.value)}
-              disabled={!isAdmin}
-            />
-          </div>
-          <div className="space-y-1">
             <Label className="text-xs">Base URL</Label>
             <Input
               placeholder="https://api.openai.com/v1"
               value={llmBaseUrl}
               onChange={(e) => setLlmBaseUrl(e.target.value)}
+              disabled={!isAdmin}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">API Key</Label>
+            <Input
+              type="password"
+              placeholder={llmApiKey ? REDACTED_PLACEHOLDER : "sk-..."}
+              value={llmApiKey}
+              onChange={(e) => setLlmApiKey(e.target.value)}
               disabled={!isAdmin}
             />
           </div>
@@ -209,8 +211,8 @@ export default function ConfigurationPage() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Model</Label>
-              <Input
-                placeholder="text-embedding-3-small"
+            <Input
+              placeholder="text-embedding-3-small"
                 value={embedderModel}
                 onChange={(e) => setEmbedderModel(e.target.value)}
                 disabled={!isAdmin}

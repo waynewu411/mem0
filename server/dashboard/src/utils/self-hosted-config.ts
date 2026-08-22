@@ -58,11 +58,13 @@ export const buildProviderConfig = ({
     provider,
     config: {
       model: model || undefined,
-      api_key: apiKey || undefined,
+      api_key: apiKey === REDACTED_PLACEHOLDER ? undefined : apiKey || undefined,
       llm_base_url: baseUrl || undefined,
     },
   };
 };
+
+export const REDACTED_PLACEHOLDER = "[redacted]";
 
 export const getLlmBaseUrl = (llm?: ProviderConfig): string => {
   if (!llm?.config) return "";
