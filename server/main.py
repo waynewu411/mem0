@@ -28,6 +28,7 @@ from routers import entities as entities_router
 from routers import requests as requests_router
 from schemas import MessageResponse
 from server_state import (
+    BASE_URL_KEYS,
     get_current_config,
     get_memory_instance,
     initialize_state,
@@ -264,6 +265,18 @@ def _validate_bundled_providers(config: Dict[str, Any]) -> None:
                 "and extend BUNDLED_LLM_PROVIDERS in server/main.py."
             ),
         )
+
+    if isinstance(llm, dict):
+        llm_config = llm.get("config")
+        base_url = llm_config.get("llm_base_url") if isinstance(llm_config, dict) else None
+        if base_url and llm.get("provider") not in BASE_URL_KEYS:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"LLM provider '{llm.get('provider')}' does not support the generic llm_base_url setting. "
+                    "Choose a provider with a supported Base URL configuration or remove Base URL."
+                ),
+            )
 
     embedder = config.get("embedder")
     if (

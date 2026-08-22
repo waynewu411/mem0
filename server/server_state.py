@@ -28,6 +28,19 @@ BASE_URL_KEYS: Dict[str, str] = {
 _ALL_BASE_URL_KEYS = set(BASE_URL_KEYS.values())
 
 
+def _clear_llm_base_url_keys(config: Dict[str, Any]) -> None:
+    llm = config.get("llm")
+    if not isinstance(llm, dict):
+        return
+
+    llm_config = llm.get("config")
+    if not isinstance(llm_config, dict):
+        return
+
+    for key in _ALL_BASE_URL_KEYS | {"llm_base_url"}:
+        llm_config.pop(key, None)
+
+
 def set_session_factory(factory: Callable) -> None:
     global _session_factory
     _session_factory = factory
@@ -107,13 +120,26 @@ def update_config(updates: Dict[str, Any]) -> Dict[str, Any]:
     with _state_lock:
         translated_updates = deepcopy(updates)
         llm_update = translated_updates.get("llm")
+        llm_config_update = llm_update.get("config") if isinstance(llm_update, dict) else None
+        has_generic_base_url = isinstance(llm_config_update, dict) and llm_config_update.get("llm_base_url") is not None
+        current_llm = _current_config.get("llm")
+        current_provider = current_llm.get("provider") if isinstance(current_llm, dict) else None
+        updated_provider = llm_update.get("provider") if isinstance(llm_update, dict) else None
+        provider_changed = bool(updated_provider and updated_provider != current_provider)
+
         if isinstance(llm_update, dict):
             _translate_llm_base_url(llm_update)
 
-        next_config = _merge_config(_current_config, translated_updates)
+        base_config = deepcopy(_current_config)
+        if provider_changed or has_generic_base_url:
+            _clear_llm_base_url_keys(base_config)
+
+        next_config = _merge_config(base_config, translated_updates)
         _current_config = next_config
         _memory_instance = Memory.from_config(next_config)
         overrides = _load_overrides()
+        if provider_changed or has_generic_base_url:
+            _clear_llm_base_url_keys(overrides)
         overrides = _merge_config(overrides, translated_updates)
         _save_overrides(overrides)
         return deepcopy(_current_config)
@@ -132,11 +158,14 @@ def _translate_llm_base_url(llm_update: Dict[str, Any]) -> None:
     if generic_value is None:
         return
 
+    provider = llm_update.get("provider")
+    if provider not in BASE_URL_KEYS:
+        raise ValueError(f"Provider '{provider}' does not support llm_base_url")
+
     for key in _ALL_BASE_URL_KEYS:
         config.pop(key, None)
 
-    provider = llm_update.get("provider")
-    if provider in BASE_URL_KEYS:
+    if generic_value:
         config[BASE_URL_KEYS[provider]] = generic_value
 
 
