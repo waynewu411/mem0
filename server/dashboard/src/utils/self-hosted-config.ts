@@ -3,7 +3,22 @@ type ProviderConfig = {
   config?: {
     model?: string;
     api_key?: string;
+    llm_base_url?: string;
+    [key: string]: string | undefined;
   };
+};
+
+const BASE_URL_KEYS: Record<string, string> = {
+  openai: "openai_base_url",
+  openai_structured: "openai_base_url",
+  anthropic: "anthropic_base_url",
+  deepseek: "deepseek_base_url",
+  xai: "xai_base_url",
+  ollama: "ollama_base_url",
+  vllm: "vllm_base_url",
+  lmstudio: "lmstudio_base_url",
+  sarvam: "sarvam_base_url",
+  minimax: "minimax_base_url",
 };
 
 export type EffectiveConfig = {
@@ -28,10 +43,12 @@ export const buildProviderConfig = ({
   provider,
   model,
   apiKey,
+  baseUrl,
 }: {
   provider: string;
   model: string;
   apiKey?: string;
+  baseUrl?: string;
 }) => {
   if (!provider) {
     return undefined;
@@ -42,6 +59,13 @@ export const buildProviderConfig = ({
     config: {
       model: model || undefined,
       api_key: apiKey || undefined,
+      llm_base_url: baseUrl || undefined,
     },
   };
+};
+
+export const getLlmBaseUrl = (llm?: ProviderConfig): string => {
+  if (!llm?.config) return "";
+  const key = BASE_URL_KEYS[llm.provider ?? ""];
+  return (key ? llm.config[key] : undefined) ?? llm.config.llm_base_url ?? "";
 };

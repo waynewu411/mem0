@@ -131,6 +131,7 @@ EMBEDDING_MODEL_DIMS = os.environ.get("EMBEDDING_MODEL_DIMS", "1536")
 # deployment's deepseek-v4-flash model via opencode.ai/zen. Raise the
 # default headroom and expose it as an env knob.
 DEFAULT_LLM_MAX_TOKENS = int(os.environ.get("MEM0_DEFAULT_LLM_MAX_TOKENS", "16000"))
+DEFAULT_LLM_BASE_URL = os.environ.get("MEM0_DEFAULT_LLM_BASE_URL")
 
 DEFAULT_CONFIG = {
     "version": "v1.1",
@@ -153,6 +154,7 @@ DEFAULT_CONFIG = {
             "temperature": 0.2,
             "model": DEFAULT_LLM_MODEL,
             "max_tokens": DEFAULT_LLM_MAX_TOKENS,
+            "llm_base_url": DEFAULT_LLM_BASE_URL,
         },
     },
     "embedder": {"provider": DEFAULT_EMBEDDER_PROVIDER, "config": {"api_key": OPENAI_API_KEY if DEFAULT_EMBEDDER_PROVIDER == "openai" else None, "model": DEFAULT_EMBEDDER_MODEL}},
